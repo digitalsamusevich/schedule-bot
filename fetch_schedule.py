@@ -199,6 +199,8 @@ def read_tile(img, tile, name):
         return []
 
     result = []
+    digit_rows = 0
+    no_digits = 0
     for ri, (a, b) in enumerate(rows):
         line = gray[max(0, a - 8):b + 9, :]
         line = cv2.copyMakeBorder(line, 10, 10, 10, 10,
@@ -210,14 +212,27 @@ def read_tile(img, tile, name):
             bw = cv2.resize(bw, None, fx=f, fy=f,
                             interpolation=cv2.INTER_AREA)
             txt = ocr(bw, "0123456789:- ", 7)
+            if len(re.findall(r"\d", txt)) >= 3:
+                digit_rows += 1
             iv = parse_intervals(txt)
             if iv is not None and len(iv) == 1:
                 found = iv[0]
                 break
         if found is None:
+            if digit_rows == 0:
+                # рядок без цифр часу (напр. «ВІДКЛЮЧЕНЬ НЕ ПРОГНОЗУЄТЬСЯ»)
+                no_digits += 1
+                continue
             print("  рядок %d не розпізнано" % ri)
             return None
         result.append(found)
+
+    if no_digits and not result:
+        print("  у плитці немає цифр часу: відключень не прогнозується")
+        return []
+    if no_digits:
+        print("  частина рядків без цифр, частина з часом — не вірю розпізнаванню")
+        return None
 
     # інтервали мають іти за зростанням і не перетинатись
     def mins(s):
